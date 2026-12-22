@@ -23,6 +23,7 @@ svg{display:block;width:100%;touch-action:pan-y}svg text{fill:var(--mut);font-si
 .tip{min-height:24px;font-size:14px}.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut)}.key i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:14px 0}.stats b{display:block;font-size:24px;line-height:1.2}.stats span{font-size:13px;color:var(--mut)}
 .stats .tag{color:#fff}
+.row .chk{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;color:var(--ink)}.chk input{width:22px;height:22px;min-height:0;accent-color:var(--gold)}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}.two section{margin:0}.two{margin-bottom:16px}
 #warn{background:#4a1f1d;border-color:#8a3a36}[hidden]{display:none!important}
 .brand{display:flex;align-items:center;gap:12px;padding:18px 0 12px;flex-wrap:wrap}.brand h1{font-size:20px;letter-spacing:.28em;margin:0;font-weight:600}
@@ -38,12 +39,14 @@ nav{display:flex;gap:6px;margin-left:auto}
 <div id="vS">
 <section><h2>Screener: COT und Saison in einer Richtung</h2>
 <div class="row">
-<label>COT-Quelle<select id="src"><option value="leg">Legacy: Commercials gegen Kleinanleger</option><option value="tff">TFF: Händlerbanken im Extrem</option><option value="both">Beide einig</option><option value="none">Ohne COT, nur Saison</option></select></label>
+<label>COT-Quelle<select id="src"><option value="leg">Legacy: Commercials gegen Kleinanleger</option><option value="tff">TFF: Händlerbanken im Extrem</option><option value="both">Beide einig</option></select></label>
 <label id="gapL">Abstand ab<input id="gap" type="number" min="5" max="100" step="5" value="60"></label>
 <label id="extL">Extrem ab<input id="ext" type="number" min="55" max="100" step="5" value="80"></label>
 <label>Fenster aktiv<select id="wk"><option value="0">diese Woche</option><option value="1">nächste Woche</option></select></label>
 <label>Tage von<input id="lmin" type="number" min="3" max="90" value="3"></label><label>bis<input id="lmax" type="number" min="3" max="90" value="30"></label>
-<label>Winrate ab %<input id="wmin" type="number" min="50" max="100" step="5" value="65"></label><label>Sharpe ab<input id="smin" type="number" min="0" max="5" step="0.1" value="1"></label></div>
+<label>Winrate ab %<input id="wmin" type="number" min="50" max="100" step="5" value="65"></label><label>Sharpe ab<input id="smin" type="number" min="0" max="5" step="0.1" value="1"></label>
+<label>Sortieren<select id="rk"><option value="win">Winrate</option><option value="sh">Sharpe</option><option value="avg">Ø Rendite</option><option value="len">Länge</option></select></label>
+<label class="chk"><input type="checkbox" id="all">auch Märkte ohne COT-Signal</label><button id="std" type="button">Standard</button></div>
 <div class="scroll"><table><thead><tr><th>Markt</th><th>Richtung</th><th>COT (Basis · Quote)</th><th>Fenster</th><th class="n">Winrate</th><th class="n">Letzte 5 J.</th><th class="n">Ø</th><th class="n">Sharpe</th><th class="n">t-Wert</th></tr></thead><tbody id="scr"></tbody></table></div>
 <p class="mut" id="scrN" style="margin-top:10px"></p></section>
 <section id="det"><div class="row" style="margin-top:0"><label>Markt<select id="mk"></select></label>
@@ -91,6 +94,7 @@ function occ(k,a,L,N){const p=P(k),q=Q(k),d=new Date(a*864e5),e=new Date((a+L)*8
  for(let y=Y;y>=1999&&r.length<N;y--){const i=at(y,d),j=at(y+E,e);if(j>=p.length)continue;const x=p[j]/p[i]-1;if(!(i>=0)||isNaN(x))break;r.push([y,x]);r.l+=q.a[j]-q.a[i];r.l2+=q.b[j]-q.b[i];r.d+=q.c[j]-q.c[i]}return r.reverse()}
 function stat(o,dir){const n=o.length;let w=0,s=0,q=0,w5=0;o.forEach(([,x],i)=>{x*=dir;if(x>0){w++;if(i>=n-5)w5++}s+=x;q+=x*x});const m=s/n,sd=Math.sqrt(Math.max(0,(q-n*m*m)/(n-1)));const g=o.l/o.d,vd=Math.sqrt(Math.max(o.l2/o.d-g*g,1e-18));return{n,w,w5,win:w/n,avg:m,sh:o.d?dir*g/vd*Math.sqrt(252):0,sd,t:sd?m/(sd/Math.sqrt(n)):0}}
 const better=(a,b)=>!b||a.win>b.win+1e-9||(Math.abs(a.win-b.win)<1e-9&&a.sh>b.sh);
+const RK={win:o=>o.win*1e3+o.sh,sh:o=>o.sh,avg:o=>o.avg,len:o=>o.L*10+o.win};
 // ---- COT
 const ix=(a,i,n)=>{let lo=1/0,hi=-1/0;for(let k=Math.max(0,i-n+1);k<=i;k++){lo=Math.min(lo,a[k]);hi=Math.max(hi,a[k])}return hi>lo?100*(a[i]-lo)/(hi-lo):50};
 const last=(s,k,n)=>ix(s[k],s.d.length-1,n);
@@ -99,28 +103,30 @@ function sig(c,src){const l=D.cot[c],t=D.tff[c];let A=0,B=0,x='';
  if(t){const e=[26,156].map(n=>Math.round(last(t,'dl',n))),h=e.some(v=>v>=S.ext),z=e.some(v=>v<=100-S.ext);B=h&&!z?1:z&&!h?-1:0;if(src!=='leg')x=(src==='both'?x+', ':'')+'Banken '+e.join('/')}
  return{s:src==='leg'?A:src==='tff'?B:A===B?A:0,x}}
 // ---- Zustand
-const S={src:'leg',gap:60,ext:80,wk:1,lmin:3,lmax:30,wmin:65,smin:1,mk:'EURUSD',N:20,a:TODAY,L:14,dir:0,lb:26,c:'EUR'},KEY='scalix-saison-2';
-try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');for(const k of['src','gap','ext','wk','lmin','lmax','wmin','smin','mk','N','lb','c'])if(typeof o[k]===typeof S[k])S[k]=o[k]}catch{}
+const S={src:'leg',gap:60,ext:80,wk:1,lmin:3,lmax:30,wmin:65,smin:1,rk:'win',all:false,mk:'EURUSD',N:20,a:TODAY,L:14,dir:0,lb:26,c:'EUR'},KEY='scalix-saison-2';
+try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');for(const k of['src','gap','ext','wk','lmin','lmax','wmin','smin','rk','all','mk','N','lb','c'])if(typeof o[k]===typeof S[k])S[k]=o[k]}catch{}
+const DEF={src:'leg',gap:60,ext:80,wk:1,lmin:3,lmax:30,wmin:65,smin:1,rk:'win',all:false,N:20};
+if(S.src==='none'){S.src='leg';S.all=true}if(!RK[S.rk])S.rk='win';
 if(!M[S.mk])S.mk='EURUSD';if(!D.cot[S.c])S.c='EUR';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 const tag=s=>s?`<span class="tag ${s>0?'l':'s'}">${s>0?'Long':'Short'}</span>`:'<span class="tag">Neutral</span>';
 // ---- Screener
 function screen(){
- $('gapL').hidden=S.src==='tff'||S.src==='none';$('extL').hidden=S.src==='leg'||S.src==='none';
+ $('gapL').hidden=S.src==='tff';$('extL').hidden=S.src==='leg';const K=RK[S.rk];
  const mo=TODAY-(new Date(TODAY*864e5).getUTCDay()+6)%7+7*S.wk,fr=mo+4,R=[];let cot=0;
  for(const k in M){const m=M[k];if(m.g==='Währungsindizes')continue;
-  let dirs,txt='';
-  if(S.src==='none')dirs=[1,-1];
-  else{if(!D.cot[m.a])continue;const A=sig(m.a,S.src),B=m.b?sig(m.b,S.src):{s:0};if(A.s===B.s)continue;dirs=[Math.sign(A.s-B.s)];cot++;
-   const T=(c,z)=>`${c} ${z.s>0?'Long':z.s<0?'Short':'neutral'} (${z.x})`;txt=T(m.a,A)+(m.b?' · '+T(m.b,B):'')}
-  let best;
+  const has=!!D.cot[m.a],A=has?sig(m.a,S.src):{s:0},B=m.b?sig(m.b,S.src):{s:0},c=A.s===B.s?0:Math.sign(A.s-B.s);
+  if(c)cot++;else if(!S.all)continue;
+  const T=(n,z)=>`<b>${n}</b> ${z.s>0?'Long':z.s<0?'Short':'neutral'} (${z.x})`,dirs=c?[c]:[1,-1],txt=has?T(m.a,A)+(m.b?' · '+T(m.b,B):''):'kein COT-Bericht';
+  let best;const bd={}; // je Richtung das beste Fenster nach gewählter Sortierung, dann die Richtung mit der höheren Winrate
   for(let L=S.lmin;L<=S.lmax;L++)for(let a=mo-L;a<fr;a++){const o=occ(k,a,L,S.N);if(o.length<Math.min(8,S.N))continue;
-   for(const d of dirs){const s=stat(o,d);if(s.win*100>=S.wmin-1e-9&&s.sh>=S.smin&&better(s,best))best={...s,k,a,L,d,txt}}}
+   for(const d of dirs){const s=stat(o,d);if(s.win*100>=S.wmin-1e-9&&s.sh>=S.smin){const o={...s,k,a,L,d,txt,c};if(!bd[d]||K(o)>K(bd[d]))bd[d]=o}}}
+  for(const d of dirs)if(bd[d]&&better(bd[d],best))best=bd[d];
   if(best)R.push(best)}
- R.sort((a,b)=>b.win-a.win||b.sh-a.sh);
- $('scr').innerHTML=R.map((r,i)=>`<tr><td><button data-i="${i}">${M[r.k].n}</button></td><td>${tag(r.d)}</td><td>${r.txt||'–'}</td><td>${de(r.a)} bis ${de(r.a+r.L)} <span class="mut">${r.a>TODAY?'startet':r.a+r.L<TODAY?'vorbei':'läuft, noch '+(r.a+r.L-TODAY)+' T'}</span></td><td class="n">${f(r.win*100,0)} % <span class="mut">${r.w}/${r.n}</span></td><td class="n">${r.w5}/5</td><td class="n ${cl(r.avg)}">${pc(r.avg)}</td><td class="n">${f(r.sh,2)}</td><td class="n">${f(r.t,1)}</td></tr>`).join('')||`<tr><td colspan="9">Kein Treffer. Kein Signal ist auch eine Antwort.</td></tr>`;
+ R.sort((a,b)=>K(b)-K(a));
+ $('scr').innerHTML=R.map((r,i)=>`<tr><td><button data-i="${i}">${M[r.k].n}</button></td><td>${tag(r.d)}${r.c?'':' <span class="mut">nur Saison</span>'}</td><td>${r.txt}</td><td>${de(r.a)} bis ${de(r.a+r.L)} <span class="mut">${r.a>TODAY?'startet':r.a+r.L<TODAY?'vorbei':'läuft, noch '+(r.a+r.L-TODAY)+' T'}</span></td><td class="n">${f(r.win*100,0)} % <span class="mut">${r.w}/${r.n}</span></td><td class="n">${r.w5}/5</td><td class="n ${cl(r.avg)}">${pc(r.avg)}</td><td class="n">${f(r.sh,2)}</td><td class="n">${f(r.t,1)}</td></tr>`).join('')||`<tr><td colspan="9">Kein Treffer. Kein Signal ist auch eine Antwort.</td></tr>`;
  $('scr').onclick=e=>{const b=e.target.closest('button');if(!b)return;const r=R[b.dataset.i];Object.assign(S,{mk:r.k,a:r.a,L:r.L,dir:r.d});draw();$('det').scrollIntoView({block:'start'})};
- $('scrN').textContent=`Woche ${de(mo)} bis ${de(fr)}, ${S.N} Jahre. ${S.src==='none'?'':cot+' Märkte mit COT-Richtung, '}${R.length} mit passendem Fenster. Je Markt wird das beste aus Hunderten Fenstern gezeigt: Hohe Winrates entstehen dabei auch durch Zufall. Letzte 5 Jahre und t-Wert mitlesen.`}
+ $('scrN').textContent=`Woche ${de(mo)} bis ${de(fr)}, ${S.N} Jahre. ${cot} Märkte mit COT-Richtung, ${R.length} Treffer. Je Markt wird das beste aus Hunderten Fenstern gezeigt: Hohe Winrates entstehen dabei auch durch Zufall. Letzte 5 Jahre und t-Wert mitlesen.`}
 // ---- Zeichnen
 const W=s=>$(s).clientWidth||600;
 function ticks(lo,hi,n=5){const r=(hi-lo)/n||1,p=10**Math.floor(Math.log10(r)),s=[1,2,5,10].find(x=>x*p>=r)*p,o=[];for(let v=Math.ceil(lo/s)*s;v<=hi+1e-12;v+=s)o.push(Math.abs(v)<s/1e6?0:v);return o}
@@ -182,7 +188,9 @@ $('mk').onchange=e=>{S.mk=e.target.value;S.dir=0;draw()};
 $('yrs').onclick=e=>{if(e.target.dataset.v){S.N=+e.target.dataset.v;screen();draw()}};$('lens').onclick=e=>{if(e.target.dataset.v){S.L=+e.target.dataset.v;S.dir=0;draw()}};
 $('from').onchange=e=>{if(e.target.value){S.a=dn(e.target.value);S.dir=0;draw()}};$('to').onchange=e=>{if(e.target.value){const L=dn(e.target.value)-S.a;if(L>0&&L<=365){S.L=L;S.dir=0}draw()}};
 for(const k of['gap','ext','lmin','lmax','wmin','smin']){$(k).value=S[k];$(k).onchange=e=>{const t=e.target,v=k==='smin'?+t.value:Math.round(+t.value);S[k]=Math.max(+t.min,Math.min(+t.max,v||+t.min));if(S.lmin>S.lmax)k==='lmin'?S.lmax=S.lmin:S.lmin=S.lmax;for(const q of[k,'lmin','lmax'])$(q).value=S[q];save();screen()}}
-$('src').value=S.src;$('src').onchange=e=>{S.src=e.target.value;save();screen()};$('wk').value=S.wk;$('wk').onchange=e=>{S.wk=+e.target.value;save();screen()};$('lb').value=S.lb;$('lb').onchange=e=>{S.lb=+e.target.value;pos()};
+const syncF=()=>{for(const k of['src','gap','ext','wk','lmin','lmax','wmin','smin','rk'])$(k).value=S[k];$('all').checked=S.all};syncF();
+$('rk').onchange=e=>{S.rk=e.target.value;save();screen()};$('all').onchange=e=>{S.all=e.target.checked;save();screen()};$('std').onclick=()=>{Object.assign(S,DEF);syncF();screen();draw()};
+$('src').onchange=e=>{S.src=e.target.value;save();screen()};$('wk').onchange=e=>{S.wk=+e.target.value;save();screen()};$('lb').value=S.lb;$('lb').onchange=e=>{S.lb=+e.target.value;pos()};
 let view='S';const go=v=>{view=v;for(const q of'SP'){$('v'+q).hidden=q!==v;$('tab'+q).setAttribute('aria-selected',q===v)}v==='S'?draw():pos()};$('tabS').onclick=()=>go('S');$('tabP').onclick=()=>go('P');
 const fl=dn(dd.at(-1)),cd=dn(D.cot.EUR.d.at(-1)),bd=dn(D.built.slice(0,10)),W2=[];
 $('stamp').textContent=`Kurse bis ${deY(fl)} · CFTC-Stand ${deY(cd)} · gebaut ${deY(bd)}`;
