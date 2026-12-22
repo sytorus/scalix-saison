@@ -1,0 +1,18 @@
+name: diag
+on: {push: {branches: [diag]}}
+jobs:
+  d:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          T=$(date +%s); B='Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130 Safari/537.36'
+          t(){ echo "=== $1"; shift; curl -sSL -m 60 -o o -w '%{http_code} %{size_download} %{content_type}\n' "$@" || true; head -c 500 o | tr -d '\r' | cut -c1-160 | head -8; echo; tail -c 160 o | tail -2; echo; }
+          F="https://www.federalreserve.gov/datadownload/Output.aspx?rel=H10&series=60f32914ab61dfab590e0e470153e3ae&lastobs=&from=12/01/1999&to=12/29/2026&filetype=csv&label=include&layout=seriescolumn"
+          t fed-curl "$F"; sed -n 6p o | cut -c1-300
+          t fed-browser -A "$B" "$F"; sed -n 6p o | cut -c1-300
+          t fred-curl "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXUSEU&cosd=1999-12-01"
+          t fred-browser -A "$B" "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DEXUSEU&cosd=1999-12-01"
+          t fred-ndx "https://fred.stlouisfed.org/graph/fredgraph.csv?id=NASDAQ100&cosd=1999-12-01"
+          for h in query1 query2; do for s in %5ENDX %5EGDAXI NQ=F; do
+          t "$h $s curl" "https://$h.finance.yahoo.com/v8/finance/chart/$s?period1=943920000&period2=$T&interval=1d"
+          t "$h $s moz" -A "Mozilla/5.0" "https://$h.finance.yahoo.com/v8/finance/chart/$s?period1=943920000&period2=$T&interval=1d"; done; done
