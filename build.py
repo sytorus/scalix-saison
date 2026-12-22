@@ -10,7 +10,8 @@ import csv, datetime as dt, io, json, os, sys, time, urllib.parse, urllib.reques
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 P = lambda n: os.path.join(HERE, n)
-UA = {'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/130 Safari/537.36'}
+# Yahoo lehnt Anfragen ohne "Mozilla/5.0" ab, FRED dagegen Anfragen, die wie ein ganzer Browser aussehen
+UA = lambda url: {'User-Agent': 'Mozilla/5.0' if 'yahoo' in url else 'scalix-saison/1.0', 'Accept': '*/*'}
 CCY = ['EUR', 'GBP', 'AUD', 'NZD', 'CAD', 'CHF', 'JPY']
 # Fed-H.10-Kennung, FRED-Kennung, True = Kurs ist Fremdwährung je USD und wird umgedreht
 FED = {'EUR': ('RXI$US_N.B.EU', 'DEXUSEU', False), 'GBP': ('RXI$US_N.B.UK', 'DEXUSUK', False),
@@ -25,7 +26,7 @@ INDEX = {'NQ': '^NDX', 'GER40': '^GDAXI'}
 def get(url, tries=3):
     for i in range(tries):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA(url)), timeout=120) as r:
                 return r.read()
         except Exception as ex:
             err = ex
@@ -51,8 +52,10 @@ def load_fed():
                   '&series=60f32914ab61dfab590e0e470153e3ae&lastobs=&from=12/01/1999&to=' + to +
                   '&filetype=csv&label=include&layout=seriescolumn').decode('utf-8-sig')
         rows = list(csv.reader(io.StringIO(txt)))
-        head = next(i for i, r in enumerate(rows) if FED['EUR'][0] in r and FED['JPY'][0] in r
-                    and not r[0].lower().startswith('unique'))
+        head = next((i for i, r in enumerate(rows) if FED['EUR'][0] in r and FED['JPY'][0] in r
+                    and not r[0].lower().startswith('unique')), None)
+        if head is None:
+            raise RuntimeError(f'Kopfzeile nicht gefunden, {len(txt)} Zeichen, Anfang: {txt[:200]!r}')
         col = {c: rows[head].index(FED[c][0]) for c in CCY}
         for r in rows[head + 1:]:
             if len(r) > max(col.values()) and r[0][:4].isdigit():
