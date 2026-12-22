@@ -1,0 +1,29 @@
+name: Daten-Update
+on:
+  schedule:
+    - cron: '43 22 * * *'   # jede Nacht 22:43 UTC (23:43 Winter / 00:43 Sommer in Berlin)
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency:
+  group: update
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python build.py
+      - name: Speichern
+        run: |
+          git config user.name "scalix-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html data.json
+          git diff --cached --quiet || git commit -m "Daten $(date -u +%F)"
+          git push
+      - name: Fehlende Quellen melden (schickt dir eine Mail)
+        run: |
+          if [ -s warn.txt ]; then cat warn.txt; exit 1; fi

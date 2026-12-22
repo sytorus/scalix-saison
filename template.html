@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scalix Saison und COT</title>
+<meta name="claude:search" content="Trading-Terminal für Saisonalität und COT-Positionierung: Screener über 28 Währungspaare, Saisonkurve, Fensterstatistik je Jahr und CFTC-Positionen. Dunkle Seite mit goldenen Akzenten. Auch: Seasonality Terminal, COT Dashboard, FX Screener.">
+<style>
+:root{color-scheme:dark;--bg:#0c0c0d;--card:#151517;--line:#2a2a2d;--ink:#f3f1ec;--mut:#a5a29a;--gold:#c79a3e;--blue:#5b8fe6;--vio:#c06bb0;--up:#23a58a;--dn:#dd5f59}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip}
+main,header{max-width:1240px;margin:auto;padding:0 16px}
+h2{font-size:20px;line-height:1.2;margin:0}h3{font-size:16px;margin:0 0 6px}p{margin:0}
+.mut{color:var(--mut);font-size:14px}.up{color:#45c4a8}.dn{color:#f07f79}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:0 0 16px}
+button,select,input{font:inherit;color:var(--ink);background:#1f1f22;border:1px solid #3a3a3e;border-radius:8px;min-height:44px;padding:0 12px}
+button{cursor:pointer}button[aria-pressed=true],button[aria-selected=true]{background:var(--gold);color:#14110a;border-color:var(--gold);font-weight:600}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:12px 0}.row label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.row input[type=number]{width:84px}.seg{display:flex;flex-wrap:wrap;gap:4px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th{font-weight:500;color:var(--mut);text-align:left;white-space:nowrap}
+th,td{padding:10px 12px 10px 0;border-bottom:1px solid var(--line);white-space:nowrap}.n{text-align:right}
+.tag{display:inline-block;border-radius:6px;padding:2px 10px;font-weight:600;font-size:13px;color:#fff;background:#4a4a4f}.tag.l{background:#157a65}.tag.s{background:#b5423d}
+td button{min-height:36px;padding:0 10px}
+svg{display:block;width:100%;touch-action:pan-y}svg text{fill:var(--mut);font-size:12px}
+.tip{min-height:24px;font-size:14px}.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut)}.key i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin:14px 0}.stats b{display:block;font-size:24px;line-height:1.2}.stats span{font-size:13px;color:var(--mut)}
+.stats .tag{color:#fff}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px}.two section{margin:0}.two{margin-bottom:16px}
+#warn{background:#4a1f1d;border-color:#8a3a36}[hidden]{display:none!important}
+.brand{display:flex;align-items:center;gap:12px;padding:18px 0 12px;flex-wrap:wrap}.brand h1{font-size:20px;letter-spacing:.28em;margin:0;font-weight:600}
+.logo{width:36px;height:36px;border-radius:50%;background:#fff;color:#0c0c0d;display:grid;place-items:center;font-weight:800;font-size:22px}
+nav{display:flex;gap:6px;margin-left:auto}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<header><div class="brand"><span class="logo" aria-hidden="true">S</span><h1>SCALIX</h1>
+<nav role="tablist"><button role="tab" id="tabS" aria-selected="true">Saisonalität</button><button role="tab" id="tabP" aria-selected="false">Positionierung</button></nav></div>
+<p class="mut" id="stamp" style="padding-bottom:14px"></p></header>
+<main>
+<section id="warn" hidden></section>
+<div id="vS">
+<section><h2>Screener: COT und Saison in einer Richtung</h2>
+<div class="row">
+<label>COT-Quelle<select id="src"><option value="leg">Legacy: Commercials gegen Kleinanleger</option><option value="tff">TFF: Händlerbanken im Extrem</option><option value="both">Beide einig</option><option value="none">Ohne COT, nur Saison</option></select></label>
+<label id="gapL">Abstand ab<input id="gap" type="number" min="5" max="100" step="5" value="60"></label>
+<label id="extL">Extrem ab<input id="ext" type="number" min="55" max="100" step="5" value="80"></label>
+<label>Fenster aktiv<select id="wk"><option value="0">diese Woche</option><option value="1">nächste Woche</option></select></label>
+<label>Tage von<input id="lmin" type="number" min="3" max="90" value="3"></label><label>bis<input id="lmax" type="number" min="3" max="90" value="30"></label>
+<label>Winrate ab %<input id="wmin" type="number" min="50" max="100" step="5" value="65"></label><label>Sharpe ab<input id="smin" type="number" min="0" max="5" step="0.1" value="1"></label></div>
+<div class="scroll"><table><thead><tr><th>Markt</th><th>Richtung</th><th>COT (Basis · Quote)</th><th>Fenster</th><th class="n">Winrate</th><th class="n">Letzte 5 J.</th><th class="n">Ø</th><th class="n">Sharpe</th><th class="n">t-Wert</th></tr></thead><tbody id="scr"></tbody></table></div>
+<p class="mut" id="scrN" style="margin-top:10px"></p></section>
+<section id="det"><div class="row" style="margin-top:0"><label>Markt<select id="mk"></select></label>
+<label>Jahre<span class="seg" id="yrs"></span></label>
+<label>Von<input type="date" id="from"></label><label>Bis<input type="date" id="to"></label>
+<label>Länge<span class="seg" id="lens"></span></label></div>
+<h2 id="cT"></h2><div class="key" id="cK"></div><p class="tip" id="cTip"></p><svg id="cS" height="300" role="img" aria-label="Saisonkurve"></svg>
+<div class="stats" id="st"></div><p class="mut" id="luck"></p></section>
+<div class="two"><section><h3 id="yT"></h3><p class="tip mut" id="yTip">Balken antippen für den Wert</p><svg id="yS" height="210" role="img" aria-label="Rendite je Jahr"></svg></section>
+<section><h3 id="mT"></h3><p class="tip mut" id="mTip">Balken antippen für den Wert</p><svg id="mS" height="210" role="img" aria-label="Rendite je Monat"></svg></section></div>
+<section><h3 id="bT"></h3><div class="scroll"><table><thead><tr><th>Fenster</th><th>Richtung</th><th class="n">Winrate</th><th class="n">Ø</th><th class="n">t-Wert</th><th></th></tr></thead><tbody id="bB"></tbody></table></div></section>
+</div>
+<div id="vP" hidden>
+<section><h2>COT-Index aller Märkte</h2><div class="row"><label>Vergleichszeitraum<select id="lb"><option value="26">½ Jahr</option><option value="52">1 Jahr</option><option value="156">3 Jahre</option></select></label></div>
+<div class="scroll"><table><thead><tr><th>Markt</th><th>Signal</th><th class="n">Commercials</th><th class="n">Kleinanleger</th><th class="n">Abstand</th><th class="n">Banken</th><th class="n">Hedgefonds</th><th></th></tr></thead><tbody id="pB"></tbody></table></div>
+<p class="mut" style="margin-top:10px">0 = niedrigste, 100 = höchste Nettoposition im Zeitraum. Das Signal nutzt immer ½ Jahr und den Abstand aus dem Screener.</p></section>
+<section><h2 id="iT"></h2><div class="key" id="iK"></div><p class="tip" id="iTip"></p><svg id="iS" height="240" role="img" aria-label="COT-Index Verlauf"></svg></section>
+<div class="two"><section><h3>Legacy: Nettopositionen</h3><div class="key" id="nK"></div><p class="tip" id="nTip"></p><svg id="nS" height="230" role="img" aria-label="Nettopositionen Legacy"></svg></section>
+<section><h3>TFF: Nettopositionen</h3><div class="key" id="tK"></div><p class="tip" id="tTip"></p><svg id="tS" height="230" role="img" aria-label="Nettopositionen TFF"></svg></section></div>
+</div>
+<section><h3>Rechenweg und Quellen</h3><p class="mut" style="max-width:75ch">Saison: Einstieg zum Kurs am ersten, Ausstieg am letzten Tag; am Wochenende zählt der letzte Kurs davor. Gezählt werden nur abgeschlossene Fenster. Ohne Spread, Swap und Slippage. Sharpe: aus den Tagesrenditen aller Fenster, aufs Jahr gerechnet; kurze Fenster sehen damit schnell zu gut aus. Banken-Signal: Index über ½ Jahr oder 3 Jahre im Extrem. COT: Stand meist Dienstag, veröffentlicht meist Freitag 21:30 Uhr deutscher Zeit. Ein Paar bekommt ein Signal, wenn eine Seite klar ist und die andere nicht in dieselbe Richtung zeigt.</p>
+<p class="mut" style="margin-top:8px">Daten: <a style="color:var(--gold)" href="https://www.federalreserve.gov/releases/h10/">Federal Reserve H.10</a>, <a style="color:var(--gold)" href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html">EZB-Referenzkurse</a>, <a style="color:var(--gold)" href="https://publicreporting.cftc.gov">CFTC Commitments of Traders</a>, <a style="color:var(--gold)" href="https://finance.yahoo.com">Yahoo Finance</a> (NQ, GER40). Keine Anlageberatung.</p></section>
+</main>
+<script>{
+const D=/*DATA*/null;
+const $=i=>document.getElementById(i),dn=s=>Date.parse(s+'T00:00Z')/864e5,iso=n=>new Date(n*864e5).toISOString().slice(0,10);
+const ymd=(y,m,d)=>Date.UTC(y,m,d)/864e5,de=n=>{const s=iso(n);return s.slice(8)+'.'+s.slice(5,7)+'.'},deY=n=>de(n)+iso(n).slice(0,4);
+const f=(x,k=2)=>x.toLocaleString('de-DE',{minimumFractionDigits:k,maximumFractionDigits:k}),pc=(x,k=2)=>(x>0?'+':'')+f(x*100,k)+' %',cl=x=>x>=0?'up':'dn';
+const MON=['Jan','Feb','Mär','Apr','Mai','Jun','Jul','Aug','Sep','Okt','Nov','Dez'];
+const now=new Date(),TODAY=ymd(now.getFullYear(),now.getMonth(),now.getDate());
+// ---- Kurse auf ein Tagesraster legen (Lücken = letzter Kurs)
+const G0=dn('1999-12-01');
+const grid=(ds,v)=>{const e=dn(ds.at(-1)),a=new Float64Array(e-G0+1);let j=-1;for(let i=0;i<a.length;i++){while(j+1<ds.length&&dn(ds[j+1])<=G0+i)j++;a[i]=j<0?NaN:v[j]}return a};
+const dd=D.fx.dates,ORD=['EUR','GBP','AUD','NZD','USD','CAD','CHF','JPY'],V={USD:dd.map(()=>1),...D.fx.ccy},M={};
+for(let i=0;i<8;i++)for(let j=i+1;j<8;j++){const a=ORD[i],b=ORD[j];M[a+b]={n:a+'/'+b,a,b,ds:dd,v:dd.map((_,k)=>V[a][k]/V[b][k]),g:'Währungspaare'}}
+const NAMES={NQ:'Nasdaq 100',GER40:'DAX 40'};
+for(const k in D.ix||{})M[k]={n:NAMES[k]||k,a:k,ds:D.ix[k].dates,v:D.ix[k].close,g:'Aktienindizes'};
+for(const c of ORD)M['I'+c]={n:c+'-Index',a:c,ds:dd,v:dd.map((_,k)=>Math.exp(ORD.reduce((s,o)=>s+(o===c?0:Math.log(V[c][k]/V[o][k])),0)/7)*100),g:'Währungsindizes'};
+const P=k=>M[k].p??=grid(M[k].ds,M[k].v);
+// laufende Summen der täglichen Log-Renditen (nur Handelstage) für den Sharpe
+const Q=k=>{const m=M[k];if(m.q)return m.q;const n=P(k).length,a=new Float64Array(n),b=new Float64Array(n),c=new Float64Array(n);m.ds.forEach((d,i)=>{const j=dn(d)-G0;if(i&&j>=0){const x=Math.log(m.v[i]/m.v[i-1]);a[j]=x;b[j]=x*x;c[j]=1}});for(let i=1;i<n;i++){a[i]+=a[i-1];b[i]+=b[i-1];c[i]+=c[i-1]}return m.q={a,b,c}};
+// ---- Fensterstatistik: Start a, Länge L Tage, letzte N abgeschlossene Jahre
+function occ(k,a,L,N){const p=P(k),q=Q(k),d=new Date(a*864e5),e=new Date((a+L)*864e5),Y=d.getUTCFullYear(),E=e.getUTCFullYear()-Y,r=[];r.l=r.l2=r.d=0;
+ const at=(y,z)=>{const m=z.getUTCMonth(),t=z.getUTCDate();return(m===1&&t>27?ymd(y,2,0):ymd(y,m,t))-G0};
+ for(let y=Y;y>=1999&&r.length<N;y--){const i=at(y,d),j=at(y+E,e);if(j>=p.length)continue;const x=p[j]/p[i]-1;if(!(i>=0)||isNaN(x))break;r.push([y,x]);r.l+=q.a[j]-q.a[i];r.l2+=q.b[j]-q.b[i];r.d+=q.c[j]-q.c[i]}return r.reverse()}
+function stat(o,dir){const n=o.length;let w=0,s=0,q=0,w5=0;o.forEach(([,x],i)=>{x*=dir;if(x>0){w++;if(i>=n-5)w5++}s+=x;q+=x*x});const m=s/n,sd=Math.sqrt(Math.max(0,(q-n*m*m)/(n-1)));const g=o.l/o.d,vd=Math.sqrt(Math.max(o.l2/o.d-g*g,1e-18));return{n,w,w5,win:w/n,avg:m,sh:o.d?dir*g/vd*Math.sqrt(252):0,sd,t:sd?m/(sd/Math.sqrt(n)):0}}
+const better=(a,b)=>!b||a.win>b.win+1e-9||(Math.abs(a.win-b.win)<1e-9&&a.sh>b.sh);
+// ---- COT
+const ix=(a,i,n)=>{let lo=1/0,hi=-1/0;for(let k=Math.max(0,i-n+1);k<=i;k++){lo=Math.min(lo,a[k]);hi=Math.max(hi,a[k])}return hi>lo?100*(a[i]-lo)/(hi-lo):50};
+const last=(s,k,n)=>ix(s[k],s.d.length-1,n);
+function sig(c,src){const l=D.cot[c],t=D.tff[c];let A=0,B=0,x='';
+ if(l){const a=last(l,'c',26),b=last(l,'r',26);A=a-b>=S.gap?1:b-a>=S.gap?-1:0;x=f(a,0)+'/'+f(b,0)}
+ if(t){const e=[26,156].map(n=>Math.round(last(t,'dl',n))),h=e.some(v=>v>=S.ext),z=e.some(v=>v<=100-S.ext);B=h&&!z?1:z&&!h?-1:0;if(src!=='leg')x=(src==='both'?x+', ':'')+'Banken '+e.join('/')}
+ return{s:src==='leg'?A:src==='tff'?B:A===B?A:0,x}}
+// ---- Zustand
+const S={src:'leg',gap:60,ext:80,wk:1,lmin:3,lmax:30,wmin:65,smin:1,mk:'EURUSD',N:20,a:TODAY,L:14,dir:0,lb:26,c:'EUR'},KEY='scalix-saison-2';
+try{const o=JSON.parse(localStorage.getItem(KEY)||'{}');for(const k of['src','gap','ext','wk','lmin','lmax','wmin','smin','mk','N','lb','c'])if(typeof o[k]===typeof S[k])S[k]=o[k]}catch{}
+if(!M[S.mk])S.mk='EURUSD';if(!D.cot[S.c])S.c='EUR';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
+const tag=s=>s?`<span class="tag ${s>0?'l':'s'}">${s>0?'Long':'Short'}</span>`:'<span class="tag">Neutral</span>';
+// ---- Screener
+function screen(){
+ $('gapL').hidden=S.src==='tff'||S.src==='none';$('extL').hidden=S.src==='leg'||S.src==='none';
+ const mo=TODAY-(new Date(TODAY*864e5).getUTCDay()+6)%7+7*S.wk,fr=mo+4,R=[];let cot=0;
+ for(const k in M){const m=M[k];if(m.g==='Währungsindizes')continue;
+  let dirs,txt='';
+  if(S.src==='none')dirs=[1,-1];
+  else{if(!D.cot[m.a])continue;const A=sig(m.a,S.src),B=m.b?sig(m.b,S.src):{s:0};if(A.s===B.s)continue;dirs=[Math.sign(A.s-B.s)];cot++;
+   const T=(c,z)=>`${c} ${z.s>0?'Long':z.s<0?'Short':'neutral'} (${z.x})`;txt=T(m.a,A)+(m.b?' · '+T(m.b,B):'')}
+  let best;
+  for(let L=S.lmin;L<=S.lmax;L++)for(let a=mo-L;a<fr;a++){const o=occ(k,a,L,S.N);if(o.length<Math.min(8,S.N))continue;
+   for(const d of dirs){const s=stat(o,d);if(s.win*100>=S.wmin-1e-9&&s.sh>=S.smin&&better(s,best))best={...s,k,a,L,d,txt}}}
+  if(best)R.push(best)}
+ R.sort((a,b)=>b.win-a.win||b.sh-a.sh);
+ $('scr').innerHTML=R.map((r,i)=>`<tr><td><button data-i="${i}">${M[r.k].n}</button></td><td>${tag(r.d)}</td><td>${r.txt||'–'}</td><td>${de(r.a)} bis ${de(r.a+r.L)} <span class="mut">${r.a>TODAY?'startet':r.a+r.L<TODAY?'vorbei':'läuft, noch '+(r.a+r.L-TODAY)+' T'}</span></td><td class="n">${f(r.win*100,0)} % <span class="mut">${r.w}/${r.n}</span></td><td class="n">${r.w5}/5</td><td class="n ${cl(r.avg)}">${pc(r.avg)}</td><td class="n">${f(r.sh,2)}</td><td class="n">${f(r.t,1)}</td></tr>`).join('')||`<tr><td colspan="9">Kein Treffer. Kein Signal ist auch eine Antwort.</td></tr>`;
+ $('scr').onclick=e=>{const b=e.target.closest('button');if(!b)return;const r=R[b.dataset.i];Object.assign(S,{mk:r.k,a:r.a,L:r.L,dir:r.d});draw();$('det').scrollIntoView({block:'start'})};
+ $('scrN').textContent=`Woche ${de(mo)} bis ${de(fr)}, ${S.N} Jahre. ${S.src==='none'?'':cot+' Märkte mit COT-Richtung, '}${R.length} mit passendem Fenster. Je Markt wird das beste aus Hunderten Fenstern gezeigt: Hohe Winrates entstehen dabei auch durch Zufall. Letzte 5 Jahre und t-Wert mitlesen.`}
+// ---- Zeichnen
+const W=s=>$(s).clientWidth||600;
+function ticks(lo,hi,n=5){const r=(hi-lo)/n||1,p=10**Math.floor(Math.log10(r)),s=[1,2,5,10].find(x=>x*p>=r)*p,o=[];for(let v=Math.ceil(lo/s)*s;v<=hi+1e-12;v+=s)o.push(Math.abs(v)<s/1e6?0:v);return o}
+function lines(id,tip,X,ser,o){const w=W(id),h=+$(id).getAttribute('height'),L=56,R=8,T=8,B=24,al=ser.flatMap(s=>s.v.filter(v=>v!=null&&!isNaN(v)));
+ let lo=o.min??Math.min(0,...al),hi=o.max??Math.max(0,...al);const pd=o.min==null?(hi-lo)*.05:0;lo-=pd;hi+=pd;
+ const n=X.length-1,x=i=>L+(w-L-R)*i/n,y=v=>T+(h-T-B)*(1-(v-lo)/(hi-lo));
+ let g='';for(const [a,b] of o.shade||[])g+=`<rect x="${x(a)}" y="${T}" width="${Math.max(2,x(b)-x(a))}" height="${h-T-B}" fill="#c79a3e" opacity=".22"/>`;
+ for(const v of ticks(lo,hi))g+=`<line x1="${L}" x2="${w-R}" y1="${y(v)}" y2="${y(v)}" stroke="${v===0?'#66645f':'#2a2a2d'}"/><text x="${L-8}" y="${y(v)+4}" text-anchor="end">${o.fy(v)}</text>`;
+ let px=-99;for(const [i,t] of o.xt){const q=x(i);if(q-px<38||q>w-24)continue;px=q;g+=`<text x="${q}" y="${h-6}">${t}</text>`}
+ if(o.now!=null)g+=`<line x1="${x(o.now)}" x2="${x(o.now)}" y1="${T}" y2="${h-B}" stroke="#f3f1ec" stroke-dasharray="3 4" opacity=".6"/>`;
+ for(const s of ser){let p='',pen=0;s.v.forEach((v,i)=>{if(v==null||isNaN(v)){pen=0;return}p+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=1});g+=`<path d="${p}" fill="none" stroke="${s.c}" stroke-width="2" stroke-linejoin="round"/>`}
+ g+=`<line id="${id}x" y1="${T}" y2="${h-B}" stroke="#a5a29a" visibility="hidden"/>`;
+ const el=$(id);el.setAttribute('viewBox',`0 0 ${w} ${h}`);el.innerHTML=g;
+ const show=i=>{$(tip).innerHTML=`<span class="mut">${X[i]}</span> `+ser.map(s=>s.v[i]==null||isNaN(s.v[i])?'':`${s.n}: <b>${o.ft(s.v[i])}</b>`).filter(Boolean).join(' · ')};
+ show(o.at??n);el.onpointermove=el.onpointerdown=e=>{const i=Math.max(0,Math.min(n,Math.round((e.clientX-el.getBoundingClientRect().left-L)/(w-L-R)*n)));show(i);const c=$(id+'x');c.setAttribute('x1',x(i));c.setAttribute('x2',x(i));c.setAttribute('visibility','visible')}}
+const key=(id,s)=>$(id).innerHTML=s.map(q=>`<span><i style="background:${q.c}"></i>${q.n}</span>`).join('');
+function bars(id,tip,B){const w=W(id),h=210,L=48,T=8,Bt=24,v=B.map(b=>b.v),hi=Math.max(0,...v)*1.05,lo=Math.min(0,...v)*1.05,y=q=>T+(h-T-Bt)*(1-(q-lo)/((hi-lo)||1)),s=(w-L)/B.length;
+ let g='';for(const q of ticks(lo,hi,4))g+=`<line x1="${L}" x2="${w}" y1="${y(q)}" y2="${y(q)}" stroke="${q===0?'#66645f':'#2a2a2d'}"/><text x="${L-6}" y="${y(q)+4}" text-anchor="end">${f(q*100,1)}%</text>`;
+ const ev=Math.ceil(34/s);B.forEach((b,i)=>{const t=Math.min(y(b.v),y(0)),k=Math.max(1,Math.abs(y(b.v)-y(0)));g+=`<rect x="${L+i*s+1}" y="${t}" width="${Math.max(2,Math.min(28,s-2))}" height="${k}" rx="2" fill="${b.v>=0?'#23a58a':'#dd5f59'}"/>${i%ev?'':`<text x="${L+i*s+1}" y="${h-6}">${b.l}</text>`}<rect data-i="${i}" x="${L+i*s}" y="0" width="${s}" height="${h}" fill="transparent"/>`});
+ const el=$(id);el.setAttribute('viewBox',`0 0 ${w} ${h}`);el.innerHTML=g;el.onpointermove=el.onpointerdown=e=>{const i=e.target.dataset?.i;if(i!=null)$(tip).textContent=B[i].t}}
+// ---- Detail
+function draw(){save();const m=M[S.mk],p=P(S.mk),o=occ(S.mk,S.a,S.L,S.N),lastD=G0+p.length-1;
+ const s0=stat(o,1),dir=S.dir||(s0.avg>=0?1:-1),s=stat(o,dir);
+ $('mk').value=S.mk;$('from').value=iso(S.a);$('to').value=iso(S.a+S.L);
+ document.querySelectorAll('#yrs button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===S.N));document.querySelectorAll('#lens button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.v===S.L));
+ const cy=+iso(lastD).slice(0,4),full=[];for(let y=cy-1;y>=2000&&full.length<S.N;y--){const q=ymd(y-1,11,31)-G0;if(!isNaN(p[q]))full.push(y)}
+ const path=(y,k)=>{const r=p[ymd(y-1,11,31)-G0],z=new Date((ymd(2025,0,1)+k)*864e5),m=z.getUTCMonth(),q=z.getUTCDate(),i=(m===1&&q===28?ymd(y,2,0):ymd(y,m,q))-G0;return i<p.length?p[i]/r-1:NaN};
+ const X=[],A=[],C=[];for(let k=0;k<365;k++){X.push(de(ymd(2025,0,1)+k));A.push(full.reduce((q,y)=>q+path(y,k),0)/full.length);C.push(path(cy,k))}
+ const doy=n=>{const d=new Date(n*864e5);return Math.min(364,ymd(2025,d.getUTCMonth(),d.getUTCDate())-ymd(2025,0,1))},a=doy(S.a),b=doy(S.a+S.L);
+ const ser=[{n:`Ø ${full.at(-1)} bis ${full[0]}`,c:'#c79a3e',v:A},{n:''+cy,c:'#5b8fe6',v:C}];
+ $('cT').textContent=`${m.n}: Jahresverlauf`;key('cK',ser);
+ lines('cS','cTip',X,ser,{fy:v=>f(v*100,1)+'%',ft:v=>pc(v),xt:MON.map((t,i)=>[doy(ymd(2025,i,1)),t]),shade:S.L>=364?[]:b>=a?[[a,b]]:[[a,364],[0,b]],now:doy(TODAY),at:doy(TODAY)});
+ const xs=o.map(q=>q[1]*dir),so=[...xs].sort((q,r)=>q-r),med=so.length?(so[(so.length-1)>>1]+so[so.length>>1])/2:0;
+ $('st').innerHTML=!o.length?'<p>Zu wenig Daten für dieses Fenster.</p>':[[tag(dir),'Richtung'],[f(s.win*100,0)+' %',`Winrate, ${s.w} von ${s.n} Jahren`],[pc(s.avg),'Durchschnitt'],[pc(med),'Median'],[pc(so[0]),'Schlechtestes Jahr'],[pc(so.at(-1)),'Bestes Jahr'],[f(s.sh,2),'Sharpe'],[f(s.t,1),'t-Wert'],[s.w5+' von '+Math.min(5,s.n),'Treffer letzte 5 Jahre']].map(([q,l])=>`<div><b>${q}</b><span>${l}</span></div>`).join('');
+ // Zufalls-Check und stärkste Fenster gleicher Länge
+ const all=[],y0=+iso(TODAY).slice(0,4);for(let k=0;k<365;k++){const q=ymd(y0,0,1)+k,z=occ(S.mk,q,S.L,S.N);if(z.length<5)continue;const u=stat(z,1),v=stat(z,-1);all.push(better(u,v)?{...u,a:q,d:1}:{...v,a:q,d:-1})}
+ const eq=all.filter(q=>q.win>=s.win-1e-9).length;
+ $('luck').textContent=o.length?`${eq} von ${all.length} gleich langen Fenstern im Jahr haben eine mindestens so hohe Winrate (Long oder Short). ${Math.abs(s.t)<2?'t-Wert unter 2: gut mit Zufall erklärbar.':'t-Wert ab 2: auffällig, aber bei so vielen möglichen Fenstern kein Beweis.'}`:'';
+ const top=[];for(const q of [...all].sort((q,r)=>r.win-q.win||r.t-q.t)){if(top.length>5)break;if(top.every(r=>{const g=Math.abs(r.a-q.a);return Math.min(g,365-g)>=S.L}))top.push(q)}
+ $('bT').textContent=`Stärkste ${S.L}-Tage-Fenster im Jahr`;$('bB').innerHTML=top.map((q,i)=>`<tr><td>${de(q.a)} bis ${de(q.a+S.L)}</td><td>${tag(q.d)}</td><td class="n">${f(q.win*100,0)} %</td><td class="n ${cl(q.avg)}">${pc(q.avg)}</td><td class="n">${f(q.t,1)}</td><td class="n"><button data-i="${i}">Laden</button></td></tr>`).join('');
+ $('bB').onclick=e=>{const i=e.target.dataset.i;if(i==null)return;S.a=top[i].a;S.dir=top[i].d;draw();$('det').scrollIntoView({block:'start'})};
+ $('yT').textContent=`${de(S.a)} bis ${de(S.a+S.L)} je Jahr (Kursänderung)`;bars('yS','yTip',o.map(([y,v])=>({l:`'${(''+y).slice(2)}`,v,t:`${y}: ${pc(v)}`})));
+ const mo=MON.map((l,i)=>{const r=full.map(y=>p[ymd(y,i+1,0)-G0]/p[ymd(y,i,0)-G0]-1).filter(v=>!isNaN(v)),v=r.reduce((q,z)=>q+z,0)/r.length;return{l,v,t:`${l}: Ø ${pc(v)}, gestiegen in ${r.filter(z=>z>0).length} von ${r.length} Jahren`}});
+ $('mT').textContent=`Monate, Ø ${full.length} Jahre`;bars('mS','mTip',mo)}
+// ---- Positionierung
+function pos(){save();const n=S.lb,C=[...ORD,...Object.keys(D.cot).filter(c=>!ORD.includes(c))];
+ $('pB').innerHTML=C.map(c=>{const l=D.cot[c],t=D.tff[c],a=last(l,'c',n),r=last(l,'r',n),g=a-r;return`<tr><td><b>${c}</b></td><td>${tag(sig(c,'leg').s)}</td><td class="n">${f(a,0)}</td><td class="n">${f(r,0)}</td><td class="n">${g>0?'+':''}${f(g,0)}</td><td class="n">${t?f(last(t,'dl',n),0):'–'}</td><td class="n">${t?f(last(t,'lf',n),0):'–'}</td><td class="n"><button data-c="${c}" aria-pressed="${c===S.c}">Chart</button></td></tr>`}).join('');
+ const cut=(s,k)=>s[k].slice(-156),l=D.cot[S.c],t=D.tff[S.c],from=Math.max(0,l.d.length-156);
+ const ax=d=>{const o=[];d.forEach((q,i)=>{if(i&&q.slice(0,4)!==d[i-1].slice(0,4))o.push([i,q.slice(0,4)])});return o},k=v=>Math.abs(v)>=1e3?f(v/1e3,0)+'k':f(v,0);
+ const d=cut(l,'d'),I=q=>d.map((_,i)=>ix(l[q],from+i,n)),s1=[{n:'Commercials',c:'#c79a3e',v:I('c')},{n:'Kleinanleger',c:'#5b8fe6',v:I('r')}];
+ $('iT').textContent=`${S.c}: COT-Index, letzte 3 Jahre`;key('iK',s1);lines('iS','iTip',d.map(q=>deY(dn(q))),s1,{min:0,max:100,fy:v=>f(v,0),ft:v=>f(v,0),xt:ax(d)});
+ const s2=[{n:'Commercials',c:'#c79a3e',v:cut(l,'c')},{n:'Kleinanleger',c:'#5b8fe6',v:cut(l,'r')}];key('nK',s2);lines('nS','nTip',d.map(q=>deY(dn(q))),s2,{fy:k,ft:v=>f(v,0),xt:ax(d)});
+ if(t){const e=cut(t,'d'),s3=[{n:'Banken',c:'#c79a3e',v:cut(t,'dl')},{n:'Asset Manager',c:'#5b8fe6',v:cut(t,'am')},{n:'Hedgefonds',c:'#c06bb0',v:cut(t,'lf')}];key('tK',s3);lines('tS','tTip',e.map(q=>deY(dn(q))),s3,{fy:k,ft:v=>f(v,0),xt:ax(e)})}}
+$('pB').onclick=e=>{const c=e.target.dataset.c;if(c){S.c=c;pos();$('iT').scrollIntoView({block:'center'})}};
+// ---- Bedienung
+const gs=[...new Set(Object.values(M).map(m=>m.g))];$('mk').innerHTML=gs.map(g=>`<optgroup label="${g}">${Object.keys(M).filter(k=>M[k].g===g).map(k=>`<option value="${k}">${M[k].n}</option>`).join('')}</optgroup>`).join('');
+$('yrs').innerHTML=[5,10,15,20,25].map(v=>`<button data-v="${v}">${v}</button>`).join('');$('lens').innerHTML=[7,14,21,30,60].map(v=>`<button data-v="${v}">${v} T</button>`).join('');
+$('mk').onchange=e=>{S.mk=e.target.value;S.dir=0;draw()};
+$('yrs').onclick=e=>{if(e.target.dataset.v){S.N=+e.target.dataset.v;screen();draw()}};$('lens').onclick=e=>{if(e.target.dataset.v){S.L=+e.target.dataset.v;S.dir=0;draw()}};
+$('from').onchange=e=>{if(e.target.value){S.a=dn(e.target.value);S.dir=0;draw()}};$('to').onchange=e=>{if(e.target.value){const L=dn(e.target.value)-S.a;if(L>0&&L<=365){S.L=L;S.dir=0}draw()}};
+for(const k of['gap','ext','lmin','lmax','wmin','smin']){$(k).value=S[k];$(k).onchange=e=>{const t=e.target,v=k==='smin'?+t.value:Math.round(+t.value);S[k]=Math.max(+t.min,Math.min(+t.max,v||+t.min));if(S.lmin>S.lmax)k==='lmin'?S.lmax=S.lmin:S.lmin=S.lmax;for(const q of[k,'lmin','lmax'])$(q).value=S[q];save();screen()}}
+$('src').value=S.src;$('src').onchange=e=>{S.src=e.target.value;save();screen()};$('wk').value=S.wk;$('wk').onchange=e=>{S.wk=+e.target.value;save();screen()};$('lb').value=S.lb;$('lb').onchange=e=>{S.lb=+e.target.value;pos()};
+let view='S';const go=v=>{view=v;for(const q of'SP'){$('v'+q).hidden=q!==v;$('tab'+q).setAttribute('aria-selected',q===v)}v==='S'?draw():pos()};$('tabS').onclick=()=>go('S');$('tabP').onclick=()=>go('P');
+const fl=dn(dd.at(-1)),cd=dn(D.cot.EUR.d.at(-1)),bd=dn(D.built.slice(0,10)),W2=[];
+$('stamp').textContent=`Kurse bis ${deY(fl)} · CFTC-Stand ${deY(cd)} · gebaut ${deY(bd)}`;
+if(TODAY-fl>6)W2.push(`Die Kurse sind ${TODAY-fl} Tage alt.`);if(TODAY-cd>14)W2.push(`Der COT-Bericht ist ${TODAY-cd} Tage alt.`);for(const k in D.ix||{}){const q=dn(D.ix[k].dates.at(-1));if(TODAY-q>6)W2.push(`${NAMES[k]}: Kurse nur bis ${deY(q)}.`)}
+if(W2.length){$('warn').hidden=false;$('warn').textContent=W2.join(' ')+' Das Update prüfen, bevor du dich darauf verlässt.'}
+screen();draw();let rw=innerWidth;addEventListener('resize',()=>{if(innerWidth!==rw){rw=innerWidth;view==='S'?draw():pos()}});
+}</script></body></html>
