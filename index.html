@@ -67,7 +67,7 @@ nav{display:flex;gap:6px;margin-left:auto}
 <div class="two"><section><h3>Legacy: Nettopositionen</h3><div class="key" id="nK"></div><p class="tip" id="nTip"></p><svg id="nS" height="230" role="img" aria-label="Nettopositionen Legacy"></svg></section>
 <section><h3>TFF: Nettopositionen</h3><div class="key" id="tK"></div><p class="tip" id="tTip"></p><svg id="tS" height="230" role="img" aria-label="Nettopositionen TFF"></svg></section></div>
 </div>
-<section><h3>Rechenweg und Quellen</h3><p class="mut" style="max-width:75ch">Saison: Einstieg zum Kurs am ersten, Ausstieg am letzten Tag; am Wochenende zählt der letzte Kurs davor. Gezählt werden nur abgeschlossene Fenster. Ohne Spread, Swap und Slippage. Sharpe: aus den Tagesrenditen aller Fenster, aufs Jahr gerechnet; kurze Fenster sehen damit schnell zu gut aus. Banken-Signal: Index über ½ Jahr oder 3 Jahre im Extrem. COT: Stand meist Dienstag, veröffentlicht meist Freitag 21:30 Uhr deutscher Zeit. Ein Paar bekommt ein Signal, wenn eine Seite klar ist und die andere nicht in dieselbe Richtung zeigt.</p>
+<section><h3>Rechenweg und Quellen</h3><p class="mut" style="max-width:75ch">Saison: Einstieg zum Kurs am ersten, Ausstieg am letzten Tag; am Wochenende zählt der letzte Kurs davor. Gezählt werden nur abgeschlossene Fenster. Ohne Spread, Swap und Slippage. Sharpe: aus den Tagesrenditen aller Fenster, aufs Jahr gerechnet; kurze Fenster sehen damit schnell zu gut aus. Banken-Signal: Index über ½ Jahr oder 3 Jahre im Extrem. COT: Stand Montag erscheint meist Mittwoch, Stand Mittwoch meist Freitag, je 21:30 Uhr deutscher Zeit. Neue Berichte lädt die Seite beim Öffnen direkt von der CFTC. Ein Paar bekommt ein Signal, wenn eine Seite klar ist und die andere nicht in dieselbe Richtung zeigt.</p>
 <p class="mut" style="margin-top:8px">Daten: <a style="color:var(--gold)" href="https://www.federalreserve.gov/releases/h10/">Federal Reserve H.10</a>, <a style="color:var(--gold)" href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html">EZB-Referenzkurse</a>, <a style="color:var(--gold)" href="https://publicreporting.cftc.gov">CFTC Commitments of Traders</a>, <a style="color:var(--gold)" href="https://finance.yahoo.com">Yahoo Finance</a> (NQ, GER40). Keine Anlageberatung.</p></section>
 </main>
 <script>{
@@ -96,8 +96,10 @@ function stat(o,dir){const n=o.length;let w=0,s=0,q=0,w5=0;o.forEach(([,x],i)=>{
 const better=(a,b)=>!b||a.win>b.win+1e-9||(Math.abs(a.win-b.win)<1e-9&&a.sh>b.sh);
 const RK={win:o=>o.win*1e3+o.sh,sh:o=>o.sh,avg:o=>o.avg,len:o=>o.L*10+o.win};
 // ---- COT
-const ix=(a,i,n)=>{let lo=1/0,hi=-1/0;for(let k=Math.max(0,i-n+1);k<=i;k++){lo=Math.min(lo,a[k]);hi=Math.max(hi,a[k])}return hi>lo?100*(a[i]-lo)/(hi-lo):50};
-const last=(s,k,n)=>ix(s[k],s.d.length-1,n);
+// n = Wochen, nach Datum gezählt (die CFTC meldet seit 12/2026 zweimal pro Woche)
+const since=(d,i,n)=>{const m=dn(d[i])-n*7;let k=i;while(k>0&&dn(d[k-1])>m)k--;return k};
+const ix=(d,a,i,n)=>{let lo=1/0,hi=-1/0;for(let k=since(d,i,n);k<=i;k++){lo=Math.min(lo,a[k]);hi=Math.max(hi,a[k])}return hi>lo?100*(a[i]-lo)/(hi-lo):50};
+const last=(s,k,n)=>ix(s.d,s[k],s.d.length-1,n);
 function sig(c,src){const l=D.cot[c],t=D.tff[c];let A=0,B=0,x='';
  if(l){const a=last(l,'c',26),b=last(l,'r',26);A=a-b>=S.gap?1:b-a>=S.gap?-1:0;x=f(a,0)+'/'+f(b,0)}
  if(t){const e=[26,156].map(n=>Math.round(last(t,'dl',n))),h=e.some(v=>v>=S.ext),z=e.some(v=>v<=100-S.ext);B=h&&!z?1:z&&!h?-1:0;if(src!=='leg')x=(src==='both'?x+', ':'')+'Banken '+e.join('/')}
@@ -174,9 +176,9 @@ function draw(){save();const m=M[S.mk],p=P(S.mk),o=occ(S.mk,S.a,S.L,S.N),lastD=G
 // ---- Positionierung
 function pos(){save();const n=S.lb,C=[...ORD,...Object.keys(D.cot).filter(c=>!ORD.includes(c))];
  $('pB').innerHTML=C.map(c=>{const l=D.cot[c],t=D.tff[c],a=last(l,'c',n),r=last(l,'r',n),g=a-r;return`<tr><td><b>${c}</b></td><td>${tag(sig(c,'leg').s)}</td><td class="n">${f(a,0)}</td><td class="n">${f(r,0)}</td><td class="n">${g>0?'+':''}${f(g,0)}</td><td class="n">${t?f(last(t,'dl',n),0):'–'}</td><td class="n">${t?f(last(t,'lf',n),0):'–'}</td><td class="n"><button data-c="${c}" aria-pressed="${c===S.c}">Chart</button></td></tr>`}).join('');
- const cut=(s,k)=>s[k].slice(-156),l=D.cot[S.c],t=D.tff[S.c],from=Math.max(0,l.d.length-156);
+ const cut=(s,k)=>s[k].slice(since(s.d,s.d.length-1,156)),l=D.cot[S.c],t=D.tff[S.c],from=since(l.d,l.d.length-1,156);
  const ax=d=>{const o=[];d.forEach((q,i)=>{if(i&&q.slice(0,4)!==d[i-1].slice(0,4))o.push([i,q.slice(0,4)])});return o},k=v=>Math.abs(v)>=1e3?f(v/1e3,0)+'k':f(v,0);
- const d=cut(l,'d'),I=q=>d.map((_,i)=>ix(l[q],from+i,n)),s1=[{n:'Commercials',c:'#c79a3e',v:I('c')},{n:'Kleinanleger',c:'#5b8fe6',v:I('r')}];
+ const d=cut(l,'d'),I=q=>d.map((_,i)=>ix(l.d,l[q],from+i,n)),s1=[{n:'Commercials',c:'#c79a3e',v:I('c')},{n:'Kleinanleger',c:'#5b8fe6',v:I('r')}];
  $('iT').textContent=`${S.c}: COT-Index, letzte 3 Jahre`;key('iK',s1);lines('iS','iTip',d.map(q=>deY(dn(q))),s1,{min:0,max:100,fy:v=>f(v,0),ft:v=>f(v,0),xt:ax(d)});
  const s2=[{n:'Commercials',c:'#c79a3e',v:cut(l,'c')},{n:'Kleinanleger',c:'#5b8fe6',v:cut(l,'r')}];key('nK',s2);lines('nS','nTip',d.map(q=>deY(dn(q))),s2,{fy:k,ft:v=>f(v,0),xt:ax(d)});
  if(t){const e=cut(t,'d'),s3=[{n:'Banken',c:'#c79a3e',v:cut(t,'dl')},{n:'Asset Manager',c:'#5b8fe6',v:cut(t,'am')},{n:'Hedgefonds',c:'#c06bb0',v:cut(t,'lf')}];key('tK',s3);lines('tS','tTip',e.map(q=>deY(dn(q))),s3,{fy:k,ft:v=>f(v,0),xt:ax(e)})}}
@@ -192,9 +194,36 @@ const syncF=()=>{for(const k of['src','gap','ext','wk','lmin','lmax','wmin','smi
 $('rk').onchange=e=>{S.rk=e.target.value;save();screen()};$('all').onchange=e=>{S.all=e.target.checked;save();screen()};$('std').onclick=()=>{Object.assign(S,DEF);syncF();screen();draw()};
 $('src').onchange=e=>{S.src=e.target.value;save();screen()};$('wk').onchange=e=>{S.wk=+e.target.value;save();screen()};$('lb').value=S.lb;$('lb').onchange=e=>{S.lb=+e.target.value;pos()};
 let view='S';const go=v=>{view=v;for(const q of'SP'){$('v'+q).hidden=q!==v;$('tab'+q).setAttribute('aria-selected',q===v)}v==='S'?draw():pos()};$('tabS').onclick=()=>go('S');$('tabP').onclick=()=>go('P');
-const fl=dn(dd.at(-1)),cd=dn(D.cot.EUR.d.at(-1)),bd=dn(D.built.slice(0,10)),W2=[];
-$('stamp').textContent=`Kurse bis ${deY(fl)} · CFTC-Stand ${deY(cd)} · gebaut ${deY(bd)}`;
+let live='';
+function stamp(){const fl=dn(dd.at(-1)),cd=dn(D.cot.EUR.d.at(-1)),bd=dn(D.built.slice(0,10)),W2=[];
+$('stamp').textContent=`Kurse bis ${deY(fl)} · CFTC-Stand ${deY(cd)} · gebaut ${deY(bd)}${live}`;
 if(TODAY-fl>6)W2.push(`Die Kurse sind ${TODAY-fl} Tage alt.`);if(TODAY-cd>14)W2.push(`Der COT-Bericht ist ${TODAY-cd} Tage alt.`);for(const k in D.ix||{}){const q=dn(D.ix[k].dates.at(-1));if(TODAY-q>6)W2.push(`${NAMES[k]}: Kurse nur bis ${deY(q)}.`)}
 if(W2.length){$('warn').hidden=false;$('warn').textContent=W2.join(' ')+' Das Update prüfen, bevor du dich darauf verlässt.'}
-screen();draw();let rw=innerWidth;addEventListener('resize',()=>{if(innerWidth!==rw){rw=innerWidth;view==='S'?draw():pos()}});
+$('warn').hidden=!W2.length}
+// ---- neue COT-Berichte beim Öffnen direkt bei der CFTC holen
+const CODES={EUR:'099741',GBP:'096742',JPY:'097741',CHF:'092741',CAD:'090741',AUD:'232741',NZD:'112741',USD:'098662',NQ:'209742'};
+const SETS=[['cot','6dca-aqww',{c:['comm_positions_long_all','comm_positions_short_all'],r:['nonrept_positions_long_all','nonrept_positions_short_all']}],
+ ['tff','gpe5-46if',{dl:['dealer_positions_long_all','dealer_positions_short_all'],am:['asset_mgr_positions_long','asset_mgr_positions_short'],lf:['lev_money_positions_long','lev_money_positions_short']}]];
+async function pull([key,id,fields]){
+ const q=new URLSearchParams({$select:['report_date_as_yyyy_mm_dd','cftc_contract_market_code',...Object.values(fields).flat()].join(','),
+  $where:`report_date_as_yyyy_mm_dd >= '${D[key].EUR.d.at(-1)}' AND cftc_contract_market_code in(${Object.values(CODES).map(c=>`'${c}'`)})`,$order:'report_date_as_yyyy_mm_dd',$limit:1000});
+ const res=await fetch(`https://publicreporting.cftc.gov/resource/${id}.json?${q}`,{cache:'no-store',signal:AbortSignal.timeout(15000)});
+ if(!res.ok)throw Error(res.status);
+ const rows=await res.json(),days={};
+ for(const r of rows){const c=Object.keys(CODES).find(k=>CODES[k]===r.cftc_contract_market_code);if(c)(days[r.report_date_as_yyyy_mm_dd.slice(0,10)]??={})[c]=r}
+ let neu=0;
+ for(const day of Object.keys(days).sort()){const m=days[day];if(!ORD.every(c=>m[c]))continue; // nur vollständige Berichte
+  for(const c in m){const s=D[key][c];if(!s||day<=s.d.at(-1))continue;
+   const v=Object.entries(fields).map(([k,[a,b]])=>[k,Math.trunc(+m[c][a])-Math.trunc(+m[c][b])]);
+   if(v.some(([,x])=>!Number.isFinite(x)))continue;
+   s.d.push(day);for(const [k,x] of v)s[k].push(x);neu++}}
+ return neu}
+let busy=false;
+async function refresh(){if(busy)return;busy=true;
+ const r=await Promise.allSettled(SETS.map(pull)),ok=r.every(x=>x.status==='fulfilled'),neu=r.some(x=>x.value>0);
+ live=ok?` · CFTC live geprüft ${new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'})}`:' · CFTC live nicht erreichbar';
+ stamp();if(neu){screen();if(view==='P')pos()}busy=false}
+addEventListener('visibilitychange',()=>{if(!document.hidden)refresh()});setInterval(refresh,6e5);
+stamp();
+screen();draw();refresh();let rw=innerWidth;addEventListener('resize',()=>{if(innerWidth!==rw){rw=innerWidth;view==='S'?draw():pos()}});
 }</script></body></html>
